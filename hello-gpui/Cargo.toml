@@ -1,0 +1,12 @@
+[package]
+name = "hello-gpui"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+# 此依赖提供 UI 类型
+gpui = "0.3.0"
+# 此依赖将 UI 渲染到对应的操作系统
+# font-kit - macos 渲染字体的时候需要用到
+# wayland 和 x11 在 linux 发行版中打开窗口
+gpui_platform = { version = "0.3.0", features = ["font-kit", "wayland", "x11"] }
