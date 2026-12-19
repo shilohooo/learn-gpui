@@ -13,6 +13,7 @@ use gpui::{
 use gpui_platform::application;
 use unicode_segmentation::*;
 
+/// 定义 text_input 可以执行哪些动作
 actions!(
     text_input,
     [
@@ -42,7 +43,7 @@ struct TextInput {
     placeholder: SharedString,
     // 当前选择的内容范围
     selected_range: Range<usize>,
-    // 是否反选
+    // 是否反过来选择文本（从右往左）
     selection_reversed: bool,
     marked_range: Option<Range<usize>>,
     last_layout: Option<ShapedLine>,
@@ -52,6 +53,7 @@ struct TextInput {
 }
 
 impl TextInput {
+    /// 光标左移
     fn left(&mut self, _: &Left, window: &mut Window, cx: &mut Context<Self>) {
         if self.selected_range.is_empty() {
             self.move_to(self.previous_boundary(self.cursor_offset()), window, cx);
@@ -60,6 +62,7 @@ impl TextInput {
         }
     }
 
+    /// 光标右移
     fn right(&mut self, _: &Right, window: &mut Window, cx: &mut Context<Self>) {
         if self.selected_range.is_empty() {
             self.move_to(self.next_boundary(self.selected_range.end), window, cx);
@@ -68,23 +71,30 @@ impl TextInput {
         }
     }
 
+    /// 选择左边的内容（按住shift，光标从右往左移）
     fn select_left(&mut self, _: &SelectLeft, window: &mut Window, cx: &mut Context<Self>) {
         self.select_to(self.previous_boundary(self.cursor_offset()), window, cx);
     }
 
+    /// 选择右边的内容（按住 shift，光标从左往右移）
     fn select_right(&mut self, _: &SelectRight, window: &mut Window, cx: &mut Context<Self>) {
         self.select_to(self.next_boundary(self.cursor_offset()), window, cx);
     }
 
+    /// 全选（cmd + a）
     fn select_all(&mut self, _: &SelectAll, window: &mut Window, cx: &mut Context<Self>) {
+        // 光标移动到开头
         self.move_to(0, window, cx);
+        // 从开头选择到结尾，即所有内容
         self.select_to(self.content.len(), window, cx)
     }
 
+    /// 跳转到开头
     fn home(&mut self, _: &Home, window: &mut Window, cx: &mut Context<Self>) {
         self.move_to(0, window, cx);
     }
 
+    /// 跳转到尾部
     fn end(&mut self, _: &End, window: &mut Window, cx: &mut Context<Self>) {
         self.move_to(self.content.len(), window, cx);
     }
@@ -98,6 +108,7 @@ impl TextInput {
             }
             self.select_to(prev, window, cx)
         }
+        // 删除文本
         self.replace_text_in_range(None, "", window, cx)
     }
 
@@ -144,6 +155,7 @@ impl TextInput {
         }
     }
 
+    /// ctrl + cmd + space 会打开一个 Emoji 选项面板
     fn show_character_palette(
         &mut self,
         _: &ShowCharacterPalette,
@@ -171,10 +183,12 @@ impl TextInput {
             cx.write_to_clipboard(ClipboardItem::new_string(
                 self.content[self.selected_range.clone()].to_string(),
             ));
+            // 把已经被剪切掉的内容替换为空字符串，也就是删掉
             self.replace_text_in_range(None, "", window, cx)
         }
     }
 
+    /// 光标移动
     fn move_to(&mut self, offset: usize, window: &Window, cx: &mut Context<Self>) {
         self.selected_range = offset..offset;
         self.selection_reversed = false;
@@ -182,6 +196,7 @@ impl TextInput {
         cx.notify()
     }
 
+    /// 获取光标当前的偏移量，从 0 开始算，最大为 content 的长度
     fn cursor_offset(&self) -> usize {
         if self.selection_reversed {
             self.selected_range.start
@@ -190,6 +205,7 @@ impl TextInput {
         }
     }
 
+    /// 获取鼠标当前所在的位置
     fn index_for_mouse_position(&self, position: Point<Pixels>) -> usize {
         if self.content.is_empty() {
             return 0;
@@ -208,12 +224,20 @@ impl TextInput {
         line.closest_index_for_x(position.x - bounds.left())
     }
 
+    /// offset 是光标当前的位置，如果 selection_reversed 为true，offset = selected_range.start
+    ///
+    /// 否则为 selected_range.end
     fn select_to(&mut self, offset: usize, window: &Window, cx: &mut Context<Self>) {
+        // 判断是否反过来选择，比如一共输入了6个字符，然后用户是从右往左，从第6个字符开始选，选了一个字符
         if self.selection_reversed {
+            // start = 6
             self.selected_range.start = offset
         } else {
+            // end = 5
             self.selected_range.end = offset
         };
+        // 修正所选范围，比如反过来选的话，上面的逻辑走完后，end 会小于 start
+        // 这里要交换位置，不然 range 是无效的，切片的时候会报错
         if self.selected_range.end < self.selected_range.start {
             self.selection_reversed = !self.selection_reversed;
             self.selected_range = self.selected_range.end..self.selected_range.start;
@@ -260,6 +284,7 @@ impl TextInput {
         self.offset_from_utf16(range_utf16.start)..self.offset_from_utf16(range_utf16.end)
     }
 
+    /// 找到上一个字形边界的位置，比如一个中文/英文/Emoji 表情
     fn previous_boundary(&self, offset: usize) -> usize {
         self.content
             .grapheme_indices(true)
@@ -268,6 +293,7 @@ impl TextInput {
             .unwrap_or(0)
     }
 
+    /// 找到下一个字形边界的位置
     fn next_boundary(&self, offset: usize) -> usize {
         self.content
             .grapheme_indices(true)
@@ -285,6 +311,23 @@ impl TextInput {
         self.is_selecting = false;
         window.notify_text_input_changed(&self.focus_handle);
         cx.notify();
+    }
+
+    fn clamp_byte_range(&self, range: Range<usize>) -> Range<usize> {
+        let len = self.content.len();
+        let mut start = range.start.min(len);
+        let mut end = range.end.min(len);
+        if start > end {
+            std::mem::swap(&mut start, &mut end);
+        }
+        // 确保落在 UTF-8 字符边界，不是的话往前找
+        while start > 0 && !self.content.is_char_boundary(start) {
+            start -= 1;
+        }
+        while end > 0 && end < len && !self.content.is_char_boundary(end) {
+            end -= 1;
+        }
+        start..end
     }
 }
 
@@ -360,15 +403,17 @@ impl EntityInputHandler for TextInput {
         let range = range_utf16
             .as_ref()
             .map(|range_utf16| self.range_from_utf16(range_utf16))
-            .or(self.marked_range.clone())
-            .unwrap_or(self.selected_range.clone());
+            .or_else(|| self.marked_range.clone())
+            .unwrap_or_else(|| self.selected_range.clone());
+
+        let range = self.clamp_byte_range(range);
 
         self.content =
             (self.content[0..range.start].to_owned() + new_text + &self.content[range.end..])
                 .into();
         self.selected_range = range.start + new_text.len()..range.start + new_text.len();
         self.selection_reversed = false;
-        self.marked_range.take();
+        self.marked_range = None;
         window.notify_text_input_changed(&self.focus_handle);
         cx.notify();
     }
@@ -780,6 +825,7 @@ fn run_example() {
             KeyBinding::new("shift-left", SelectLeft, None),
             KeyBinding::new("shift-right", SelectRight, None),
             KeyBinding::new("cmd-a", SelectAll, None),
+            KeyBinding::new("cmd-shift-home", SelectAll, None),
             KeyBinding::new("cmd-v", Paste, None),
             KeyBinding::new("cmd-c", Copy, None),
             KeyBinding::new("cmd-x", Cut, None),
@@ -851,6 +897,22 @@ fn run_example() {
 
 #[cfg(not(target_family = "wasm"))]
 fn main() {
+    env_logger::Builder::from_default_env()
+        .format(|buf, record| {
+            use std::io::Write;
+            let now = chrono::Local::now();
+            writeln!(
+                buf,
+                "{} {} {} {}:{} - {}",
+                now.format("%F %T%.3f"),
+                record.level(),
+                record.target(),
+                record.file().unwrap_or("?"),
+                record.line().unwrap_or(0),
+                record.args()
+            )
+        })
+        .init();
     run_example();
 }
 
