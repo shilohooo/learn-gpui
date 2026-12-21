@@ -5,6 +5,7 @@ use gpui_kit::{
 
 use crate::components::project_info::{ProjectInfo, project_card};
 use crate::components::stat_card::stat_card;
+use crate::components::status_bar::status_bar;
 use crate::components::{header::header, sidebar::sidebar};
 
 pub struct App {}
@@ -63,7 +64,8 @@ impl Render for App {
                                     .child(stat_card("Completed", 2)),
                             )
                             .children(projects.into_iter().map(project_card)),
-                    ),
+                    )
+                    .child(status_bar()),
             )
     }
 }
