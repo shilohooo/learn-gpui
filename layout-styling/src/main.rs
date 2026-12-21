@@ -23,7 +23,7 @@ fn main() {
             |window, cx| {
                 window.set_window_title("GPUI Layout & Styling");
 
-                cx.new(|_| App {})
+                cx.new(|_| App::new())
             },
         );
 

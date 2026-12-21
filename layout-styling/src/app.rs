@@ -8,27 +8,19 @@ use crate::components::stat_card::stat_card;
 use crate::components::status_bar::status_bar;
 use crate::components::{header::header, sidebar::sidebar};
 
-pub struct App {}
+pub struct App {
+    projects: Vec<ProjectInfo>,
+}
+
+impl App {
+    pub fn new() -> Self {
+        let projects: Vec<ProjectInfo> = (0..20).map(|_| ProjectInfo::random()).collect();
+        Self { projects }
+    }
+}
 
 impl Render for App {
     fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
-        let projects = [
-            ProjectInfo {
-                name: "GPUI Learning".into(),
-                stacks: vec!["Rust".into(), "GPUI".into()],
-                desc: "Desktop GUI learning project".into(),
-            },
-            ProjectInfo {
-                name: "Agent Desktop".into(),
-                stacks: vec!["Rust".into(), "Tokio".into(), "SQLite".into()],
-                desc: "AI Agent desktop application".into(),
-            },
-            ProjectInfo {
-                name: "Search Tool".into(),
-                stacks: vec!["Rust".into(), "ripgrep".into()],
-                desc: "Fast local file search".into(),
-            },
-        ];
         div()
             .size_full()
             .flex()
@@ -63,7 +55,7 @@ impl Render for App {
                                     .child(stat_card("Active", 3))
                                     .child(stat_card("Completed", 2)),
                             )
-                            .children(projects.into_iter().map(project_card)),
+                            .children(self.projects.iter().map(project_card)),
                     )
                     .child(status_bar()),
             )

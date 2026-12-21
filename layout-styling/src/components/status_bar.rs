@@ -3,7 +3,7 @@ use gpui_kit::*;
 use jiff::ZonedDateTime;
 
 /// 状态项
-fn status_item(status_text: impl Into<String>) -> impl IntoElement {
+fn status_item(status_text: impl Into<SharedString>) -> impl IntoElement {
     div()
         .id("status-item")
         .px_2()
