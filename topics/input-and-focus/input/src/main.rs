@@ -99,6 +99,8 @@ impl TextInput {
         self.move_to(self.content.len(), window, cx);
     }
 
+    /// 方法参数 _: &Backspace 类型对应 actions![] 宏定义的 Backspace
+    /// 在触发 action （用户按 Backspace 键）的时候，GPUI 根据这个类型去匹配要调用的方法
     fn backspace(&mut self, _: &Backspace, window: &mut Window, cx: &mut Context<Self>) {
         if self.selected_range.is_empty() {
             let prev = self.previous_boundary(self.cursor_offset());
