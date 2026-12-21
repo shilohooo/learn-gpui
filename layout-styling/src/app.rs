@@ -55,7 +55,14 @@ impl Render for App {
                                     .child(stat_card("Active", 3))
                                     .child(stat_card("Completed", 2)),
                             )
-                            .children(self.projects.iter().map(project_card)),
+                            .child(
+                                div()
+                                    .flex_none()
+                                    .grid()
+                                    .grid_cols(2)
+                                    .gap_3()
+                                    .children(self.projects.iter().map(project_card)),
+                            ),
                     )
                     .child(status_bar()),
             )

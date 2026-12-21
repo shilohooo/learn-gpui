@@ -17,7 +17,7 @@ pub struct ProjectInfo {
 
 impl ProjectInfo {
     pub fn random() -> Self {
-        let stacks: Vec<SharedString> = (0..=15).map(|_| Title().fake::<String>().into()).collect();
+        let stacks: Vec<SharedString> = (0..=3).map(|_| Title().fake::<String>().into()).collect();
         let desc: String = Sentence(3..6).fake();
 
         Self {
@@ -31,8 +31,6 @@ impl ProjectInfo {
 /// 项目信息展示卡片
 pub fn project_card(project_info: &ProjectInfo) -> impl IntoElement {
     div()
-        .w_full()
-        .flex_none()
         .flex()
         .flex_col()
         .gap_3()
