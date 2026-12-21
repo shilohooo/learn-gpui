@@ -1,4 +1,5 @@
 use crate::components::skill_tag::skill_tag;
+use crate::themes::colors::{PROJECT_CARD_BORDER_COLOR, PROJECT_DESC_COLOR, PROJECT_NAME_COLOR};
 use fake::Fake;
 use fake::faker::job::zh_cn::Title;
 use fake::faker::lorem::zh_cn::Sentence;
@@ -36,13 +37,13 @@ pub fn project_card(project_info: &ProjectInfo) -> impl IntoElement {
         .gap_3()
         .p_4()
         .rounded_lg()
-        .bg(rgb(0xFFFFFF))
+        .bg(white())
         .border_1()
-        .border_color(rgb(0xE2E8F0))
+        .border_color(rgb(PROJECT_CARD_BORDER_COLOR))
         .child(
             div()
                 .text_xl()
-                .text_color(rgb(0x0F172A))
+                .text_color(rgb(PROJECT_NAME_COLOR))
                 .child(project_info.name.clone()),
         )
         .child(
@@ -57,7 +58,7 @@ pub fn project_card(project_info: &ProjectInfo) -> impl IntoElement {
         .child(
             div()
                 .text_sm()
-                .text_color(rgb(0x64748B))
+                .text_color(rgb(PROJECT_DESC_COLOR))
                 .child(project_info.desc.clone()),
         )
 }

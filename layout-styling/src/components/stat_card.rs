@@ -1,3 +1,4 @@
+use crate::themes::colors::{STAT_CARD_BORDER_COLOR, STAT_CARD_TITLE_COLOR, STAT_CARD_VALUE_COLOR};
 use gpui_kit::*;
 
 /// 统计卡片组件
@@ -25,17 +26,17 @@ pub fn stat_card(title: impl Into<String>, value: usize) -> impl IntoElement {
         .rounded_lg()
         .bg(white())
         .border_1()
-        .border_color(rgb(0xE2E8F0))
+        .border_color(rgb(STAT_CARD_BORDER_COLOR))
         .child(
             div()
                 .text_sm()
-                .text_color(rgb(0x64748B))
+                .text_color(rgb(STAT_CARD_TITLE_COLOR))
                 .child(title.into()),
         )
         .child(
             div()
                 .text_2xl()
-                .text_color(rgb(0x0F172A))
+                .text_color(rgb(STAT_CARD_VALUE_COLOR))
                 .child(value.to_string()),
         )
 }

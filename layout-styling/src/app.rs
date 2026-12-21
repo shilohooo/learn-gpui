@@ -7,6 +7,7 @@ use crate::components::project_info::{ProjectInfo, project_card};
 use crate::components::stat_card::stat_card;
 use crate::components::status_bar::status_bar;
 use crate::components::{header::header, sidebar::sidebar};
+use crate::themes::colors::APP_BG;
 
 pub struct App {
     projects: Vec<ProjectInfo>,
@@ -26,7 +27,7 @@ impl Render for App {
             .flex()
             .flex_row()
             .overflow_hidden()
-            .bg(rgb(0xF1F5F9))
+            .bg(rgb(APP_BG))
             .child(sidebar())
             .child(
                 div()

@@ -1,5 +1,6 @@
 mod app;
 mod components;
+mod themes;
 
 use app::App;
 use gpui_kit::*;

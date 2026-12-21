@@ -1,3 +1,4 @@
+use crate::themes::colors::{SIDEBAR_BG, VERSION_COLOR};
 use gpui_kit::IntoElement;
 use gpui_kit::*;
 
@@ -34,7 +35,7 @@ pub fn sidebar() -> impl IntoElement {
         .flex_col()
         .p_4()
         .gap_6()
-        .bg(rgb(0x0F172A))
+        .bg(rgb(SIDEBAR_BG))
         .text_color(white())
         .child(div().text_xl().child("Workspace"))
         .child(
@@ -50,7 +51,7 @@ pub fn sidebar() -> impl IntoElement {
         .child(
             div()
                 .text_xs()
-                .text_color(rgb(0x94A3B8))
+                .text_color(rgb(VERSION_COLOR))
                 .child("Powered by GPUI Kit 1.0.0:)"),
         )
 }
