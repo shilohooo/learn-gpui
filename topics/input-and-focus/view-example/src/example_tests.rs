@@ -74,6 +74,25 @@ mod tests {
     }
 
     #[gpui::test]
+    fn ime_commit_replaces_preedit(cx: &mut TestAppContext) {
+        use gpui::EntityInputHandler;
+
+        // 模拟两次拼音组合更新和一次候选字提交，检查共享值只留下「嘻」。
+        let (editor, value, _, cx) = setup(cx);
+        cx.update(|window, cx| {
+            editor.update(cx, |editor, cx| {
+                editor.replace_and_mark_text_in_range(None, "x", Some(1..1), window, cx);
+                editor.replace_and_mark_text_in_range(None, "xi", Some(2..2), window, cx);
+                assert_eq!(editor.text(cx), "xi");
+                assert_eq!(editor.marked_text_range(window, cx), Some(0..2));
+                editor.replace_text_in_range(None, "嘻", window, cx);
+                assert_eq!(editor.marked_text_range(window, cx), None);
+            });
+        });
+        cx.read_entity(&value, |value, _| assert_eq!(value, "嘻"));
+    }
+
+    #[gpui::test]
     fn typing_updates_the_shared_string(cx: &mut TestAppContext) {
         let (editor, a_value, _b_value, cx) = setup(cx);
 

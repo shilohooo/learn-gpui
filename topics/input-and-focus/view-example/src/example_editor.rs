@@ -23,7 +23,10 @@ pub(super) struct Editor {
     pub(super) value: Entity<String>,
     pub(super) focus_handle: FocusHandle,
     pub(super) cursor: usize,
+    // 组合文本暂存在共享字符串里。这里记录其 UTF-8 字节范围，供下一次输入法更新替换。
+    marked_range: Option<Range<usize>>,
     cursor_visible: bool,
+    last_layout: Option<EditorLayout>,
     _blink_task: Task<()>,
     _subscriptions: Vec<Subscription>,
 }
@@ -51,26 +54,33 @@ impl Editor {
             this.stop_blink(cx);
         });
 
-        // The value is shared: anything can write it while we hold a cursor into
-        // it. Observe it so external writes (a) clamp the cursor back onto a char
-        // boundary before the next IME round-trip can slice out of bounds, and
-        // (b) notify us, so an `editor.cached(..)` subtree re-renders — the cache
-        // is keyed on *our* notify, not the value's.
-        let value_sub = cx.observe(&value, |this, value, cx| {
+        // 共享字符串可能被外部改写，光标需要重新落到有效的 UTF-8 字符边界。
+        // 卡死采样显示，输入提交后主线程反复派发通知，热点落在这个观察回调里的 cx.notify()。
+        // 这里直接请求窗口重绘，既刷新缓存视图，又避免在派发文本通知时继续排入实体通知。
+        let value_sub = cx.observe_in(&value, window, |this, value, window, cx| {
             let content = value.read(cx);
             let mut cursor = this.cursor.min(content.len());
             while cursor > 0 && !content.is_char_boundary(cursor) {
                 cursor -= 1;
             }
             this.cursor = cursor;
-            cx.notify();
+            if this
+                .marked_range
+                .as_ref()
+                .is_some_and(|range| content.get(range.clone()).is_none())
+            {
+                this.marked_range = None;
+            }
+            window.refresh();
         });
 
         Self {
             value,
             focus_handle,
             cursor: 0,
+            marked_range: None,
             cursor_visible: false,
+            last_layout: None,
             _blink_task: Task::ready(()),
             _subscriptions: vec![focus_sub, blur_sub, value_sub],
         }
@@ -79,6 +89,34 @@ impl Editor {
     /// The current text. Read this from anywhere to get the value out.
     pub(super) fn text(&self, cx: &App) -> String {
         self.value.read(cx).clone()
+    }
+
+    fn replace_input(
+        &mut self,
+        range_utf16: Option<Range<usize>>,
+        new_text: &str,
+        cx: &mut Context<Self>,
+    ) -> Range<usize> {
+        let content = self.text(cx);
+        // 优先采用输入法给出的替换范围。未指定范围时替换当前组合文本，
+        // 这样确认候选字会把「xi」替换为「嘻」，避免把它追加成「xi嘻」。
+        let range = range_utf16
+            .as_ref()
+            .map(|range| range_from_utf16(&content, range))
+            .or_else(|| self.marked_range.clone())
+            .filter(|range| content.get(range.clone()).is_some())
+            .unwrap_or(self.cursor..self.cursor);
+
+        let mut new_content = content;
+        new_content.replace_range(range.clone(), new_text);
+        self.cursor = range.start + new_text.len();
+        self.value.update(cx, |value, cx| {
+            *value = new_content;
+            cx.notify();
+        });
+        self.reset_blink(cx);
+        cx.notify();
+        range.start..self.cursor
     }
 
     fn start_blink(&mut self, cx: &mut Context<Self>) {
@@ -271,12 +309,17 @@ impl EntityInputHandler for Editor {
     fn marked_text_range(
         &self,
         _window: &mut Window,
-        _cx: &mut Context<Self>,
+        cx: &mut Context<Self>,
     ) -> Option<Range<usize>> {
-        None
+        let content = self.value.read(cx);
+        self.marked_range
+            .as_ref()
+            .map(|range| range_to_utf16(content, range))
     }
 
-    fn unmark_text(&mut self, _window: &mut Window, _cx: &mut Context<Self>) {}
+    fn unmark_text(&mut self, _window: &mut Window, _cx: &mut Context<Self>) {
+        self.marked_range = None;
+    }
 
     fn replace_text_in_range(
         &mut self,
@@ -285,50 +328,93 @@ impl EntityInputHandler for Editor {
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let content = self.text(cx);
-        let range = range_utf16
-            .as_ref()
-            .map(|r| range_from_utf16(&content, r))
-            .unwrap_or(self.cursor..self.cursor);
-
-        let new_content = content[..range.start].to_owned() + new_text + &content[range.end..];
-        self.cursor = range.start + new_text.len();
-        self.value.update(cx, |s, cx| {
-            *s = new_content;
-            cx.notify();
-        });
-        self.reset_blink(cx);
-        cx.notify();
+        self.replace_input(range_utf16, new_text, cx);
+        self.marked_range = None;
     }
 
     fn replace_and_mark_text_in_range(
         &mut self,
         range_utf16: Option<Range<usize>>,
         new_text: &str,
-        _new_selected_range_utf16: Option<Range<usize>>,
-        window: &mut Window,
+        new_selected_range_utf16: Option<Range<usize>>,
+        _window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.replace_text_in_range(range_utf16, new_text, window, cx);
+        let inserted = self.replace_input(range_utf16, new_text, cx);
+        if let Some(selection) = new_selected_range_utf16 {
+            self.cursor = inserted.start + offset_from_utf16(new_text, selection.end);
+        }
+        self.marked_range = (!inserted.is_empty()).then_some(inserted);
+    }
+
+    fn text_length_utf16(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> Option<usize> {
+        Some(self.value.read(cx).encode_utf16().count())
     }
 
     fn bounds_for_range(
         &mut self,
-        _range_utf16: Range<usize>,
-        _bounds: Bounds<Pixels>,
+        range_utf16: Range<usize>,
+        bounds: Bounds<Pixels>,
         _window: &mut Window,
-        _cx: &mut Context<Self>,
+        cx: &mut Context<Self>,
     ) -> Option<Bounds<Pixels>> {
-        None
+        // 输入法按 UTF-16 查询候选窗位置，字形布局则按 UTF-8 字节索引定位。
+        // 根据目标行和字形坐标返回范围，直接返回整个输入框会让候选窗定位失准。
+        let layout = self.last_layout.as_ref()?;
+        let content = self.value.read(cx);
+        if &layout.content != content {
+            return None;
+        }
+
+        let range = range_from_utf16(content, &range_utf16);
+        let (row, start) = cursor_line_and_offset(content, range.start);
+        let (end_row, end) = cursor_line_and_offset(content, range.end);
+        let line = layout.lines.get(row)?;
+        let left = if content.is_empty() {
+            px(0.)
+        } else {
+            line.x_for_index(start)
+        };
+        let right = if content.is_empty() {
+            left
+        } else if row == end_row {
+            line.x_for_index(end)
+        } else {
+            line.width
+        };
+        let top = bounds.top() + layout.line_height * row as f32;
+        Some(Bounds::from_corners(
+            point(bounds.left() + left.min(right), top),
+            point(bounds.left() + left.max(right), top + layout.line_height),
+        ))
     }
 
     fn character_index_for_point(
         &mut self,
-        _point: gpui::Point<Pixels>,
+        point: gpui::Point<Pixels>,
         _window: &mut Window,
-        _cx: &mut Context<Self>,
+        cx: &mut Context<Self>,
     ) -> Option<usize> {
-        None
+        let layout = self.last_layout.as_ref()?;
+        let content = self.value.read(cx);
+        if &layout.content != content {
+            return None;
+        }
+
+        let point = layout.bounds.localize(&point)?;
+        let row = (point.y / layout.line_height).floor() as usize;
+        let line = layout.lines.get(row)?;
+        if content.is_empty() {
+            return Some(0);
+        }
+
+        let line_start: usize = content
+            .split('\n')
+            .take(row)
+            .map(|text| text.len() + 1)
+            .sum();
+        let offset = line_start + line.closest_index_for_x(point.x);
+        Some(offset_to_utf16(content, offset))
     }
 }
 
@@ -346,6 +432,14 @@ impl gpui::Render for Editor {
 
 struct EditorText {
     editor: Entity<Editor>,
+}
+
+// 保存最近一次排版结果，供输入法查询文本坐标和点击位置。
+struct EditorLayout {
+    content: String,
+    bounds: Bounds<Pixels>,
+    line_height: Pixels,
+    lines: Vec<ShapedLine>,
 }
 
 struct EditorTextPrepaint {
@@ -465,6 +559,14 @@ impl Element for EditorText {
             None
         };
 
+        self.editor.update(cx, |editor, _| {
+            editor.last_layout = Some(EditorLayout {
+                content,
+                bounds,
+                line_height,
+                lines: lines.clone(),
+            });
+        });
         EditorTextPrepaint { lines, cursor }
     }
 

@@ -17,15 +17,6 @@ use gpui::{
 };
 use gpui_platform::application;
 
-#[cfg(target_os = "windows")]
-use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-#[cfg(target_os = "windows")]
-use windows::Win32::Foundation::HWND;
-#[cfg(target_os = "windows")]
-use windows::Win32::Graphics::Gdi::{RDW_INVALIDATE, RDW_UPDATENOW, RedrawWindow};
-#[cfg(target_os = "windows")]
-use windows::Win32::UI::WindowsAndMessaging::IsWindow;
-
 actions!(
     view_example,
     [Backspace, Delete, Left, Right, Home, End, Enter, Quit]
@@ -52,50 +43,10 @@ impl gpui::RenderOnce for CursorReadout {
     }
 }
 
-struct ViewExample {
-    #[cfg(target_os = "windows")]
-    watchdog_started: bool,
-}
-
-impl ViewExample {
-    fn new() -> Self {
-        Self {
-            #[cfg(target_os = "windows")]
-            watchdog_started: false,
-        }
-    }
-}
+struct ViewExample;
 
 impl Render for ViewExample {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        // 在首次 render 时拿句柄并启动看门狗。
-        // 此时窗口已经完成初始化，拿到的 HWND 才是 GPUI 内部实际使用的那个。
-        #[cfg(target_os = "windows")]
-        if !self.watchdog_started {
-            self.watchdog_started = true;
-            if let Ok(handle) = HasWindowHandle::window_handle(window) {
-                if let RawWindowHandle::Win32(win32) = handle.as_raw() {
-                    let hwnd_addr = win32.hwnd.get() as usize;
-                    std::thread::spawn(move || {
-                        let hwnd = HWND(hwnd_addr as *mut _);
-                        loop {
-                            unsafe {
-                                if IsWindow(Some(hwnd)).as_bool() {
-                                    let _ = RedrawWindow(
-                                        Some(hwnd),
-                                        None,
-                                        None,
-                                        RDW_INVALIDATE | RDW_UPDATENOW,
-                                    );
-                                }
-                            }
-                            std::thread::sleep(std::time::Duration::from_millis(8));
-                        }
-                    });
-                }
-            }
-        }
-
         let name = window.use_state(cx, |_, _| String::new());
         let email = window.use_state(cx, |_, _| String::from("me@example.com"));
         let bio = window.use_state(cx, |_, _| String::new());
@@ -176,7 +127,7 @@ fn run_example() {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 ..Default::default()
             },
-            |_, cx| cx.new(|_| ViewExample::new()),
+            |_, cx| cx.new(|_| ViewExample),
         )
         .detach_and_log_err(cx);
 
