@@ -56,13 +56,7 @@ impl DeveloperApp {
 
         self.next_project_id += 1;
 
-        self.projects.push(ProjectInfo {
-            id,
-            name: format!("New Project {id}").into(),
-            stacks: vec!["Rust".into()],
-            desc: "Newly created project".into(),
-            completed: false,
-        });
+        self.projects.push(ProjectInfo::random(id));
 
         self.filter = ProjectFilter::All;
 
