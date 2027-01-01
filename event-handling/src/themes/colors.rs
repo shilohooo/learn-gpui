@@ -60,6 +60,9 @@ pub const SIDEBAR_ACTIVE: u32 = 0x334155;
 /// 危险操作颜色。
 pub const DANGER: u32 = 0xDC2626;
 
+// 危险操作按钮悬停颜色
+pub const DANGER_HOVER: u32 = 0xDC262699;
+
 /// 危险操作按钮按压颜色
 pub const DANGER_ACTIVE: u32 = 0xDC2626CC;
 

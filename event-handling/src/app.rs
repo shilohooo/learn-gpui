@@ -233,6 +233,16 @@ impl DeveloperApp {
                 }),
             ))
     }
+
+    /// 清空所有已完成的项目
+    fn clear_completed(&mut self, _: &mut Context<Self>) {
+        self.projects = self
+            .projects
+            .iter()
+            .filter(|p| !p.completed)
+            .cloned()
+            .collect();
+    }
 }
 
 impl Render for DeveloperApp {
@@ -272,6 +282,9 @@ impl Render for DeveloperApp {
                         self.current_page,
                         cx.listener(|this, _, _, cx| {
                             this.add_project(cx);
+                        }),
+                        cx.listener(|this, _, _, cx| {
+                            this.clear_completed(cx);
                         }),
                     ))
                     .child(

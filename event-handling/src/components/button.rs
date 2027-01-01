@@ -48,3 +48,23 @@ pub fn secondary_button(
         .on_click(on_click)
         .child(label.into())
 }
+
+pub fn danger_button(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> impl IntoElement {
+    div()
+        .id(id)
+        .role(Role::Button)
+        .px_4()
+        .py_2()
+        .rounded_md()
+        .cursor_pointer()
+        .bg(rgb(colors::DANGER))
+        .text_color(white())
+        .hover(|style| style.bg(rgba(colors::DANGER_HOVER)))
+        .active(|style| style.bg(rgba(colors::DANGER_ACTIVE)))
+        .on_click(on_click)
+        .child(label.into())
+}
