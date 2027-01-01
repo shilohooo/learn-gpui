@@ -1,6 +1,8 @@
 use crate::components::skill_tag::skill_tag;
 use crate::model::ProjectInfo;
-use crate::themes::colors::{BORDER, DANGER, PRIMARY, SUCCESS, SURFACE, TEXT_SECONDARY};
+use crate::themes::colors::{
+    BORDER, DANGER, DANGER_ACTIVE, PRIMARY, SUCCESS, SURFACE, TEXT_SECONDARY,
+};
 use gpui_kit::*;
 
 /// 项目信息展示卡片
@@ -55,6 +57,7 @@ pub fn project_card(
                         .text_sm()
                         .text_color(rgb(DANGER))
                         .hover(|style| style.bg(rgb(0xFEE2E2)))
+                        .active(|style| style.bg(rgba(DANGER_ACTIVE)).text_color(white()))
                         .on_click(move |event, window, cx| {
                             cx.stop_propagation();
                             on_delete(event, window, cx);

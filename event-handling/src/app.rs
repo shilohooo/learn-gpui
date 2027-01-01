@@ -7,7 +7,7 @@ use crate::{
         stat_card::stat_card,
     },
     model::{Page, ProjectFilter, ProjectInfo, init_projects},
-    themes::colors,
+    themes::colors::{self, PRIMARY_ACTIVE},
 };
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
@@ -143,6 +143,7 @@ impl DeveloperApp {
                             .bg(rgb(colors::PRIMARY_HOVER))
                             .text_color(rgb(0xFFFFFF))
                     })
+                    .active(|style| style.bg(rgb(PRIMARY_ACTIVE)).text_color(white()))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.set_filter(filter, cx);
                     }))

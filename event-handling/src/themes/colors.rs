@@ -60,5 +60,13 @@ pub const SIDEBAR_ACTIVE: u32 = 0x334155;
 /// 危险操作颜色。
 pub const DANGER: u32 = 0xDC2626;
 
+/// 危险操作按钮按压颜色
+pub const DANGER_ACTIVE: u32 = 0xDC2626CC;
+
 /// 成功状态颜色。
 pub const SUCCESS: u32 = 0x16A34A;
+
+/// 导航菜单鼠标悬停背景色
+pub const NAV_ITEM_HOVER: u32 = 0x33415599;
+/// 导航菜单鼠标按压背景色
+pub const NAV_ITEM_ACTIVE: u32 = 0x334155CC;

@@ -1,5 +1,7 @@
 use crate::model::Page;
-use crate::themes::colors::{SIDEBAR, SIDEBAR_ACTIVE, VERSION_COLOR};
+use crate::themes::colors::{
+    NAV_ITEM_ACTIVE, NAV_ITEM_HOVER, SIDEBAR, SIDEBAR_ACTIVE, VERSION_COLOR,
+};
 use gpui_kit::IntoElement;
 use gpui_kit::*;
 
@@ -20,7 +22,8 @@ fn nav_item(
         .rounded_md()
         .cursor_pointer()
         .bg(rgb(bg_color))
-        .hover(|style| style.bg(rgb(SIDEBAR_ACTIVE)))
+        .hover(|style| style.bg(rgba(NAV_ITEM_HOVER)))
+        .active(|style| style.bg(rgba(NAV_ITEM_ACTIVE)))
         .text_color(rgb(0xE2E8F0))
         .on_click(on_click)
         .child(label)
